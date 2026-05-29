@@ -100,9 +100,9 @@ export function SignInView() {
           }}
         >
           Don’t have an account?
-          <Link variant="subtitle2" sx={{ ml: 0.5 }}>
-            Get started
-          </Link>
+            <Link variant="subtitle2" sx={{ ml: 0.5 }} onClick={() => router.push('/sign-up')}>
+              Get started
+            </Link>
         </Typography>
       </Box>
       {renderForm}
