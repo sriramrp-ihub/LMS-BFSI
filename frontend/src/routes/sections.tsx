@@ -17,6 +17,12 @@ export const BlogPage = lazy(() => import('src/pages/blog'));
 export const UserPage = lazy(() => import('src/pages/user'));
 export const SignInPage = lazy(() => import('src/pages/sign-in'));
 export const SignUpPage = lazy(() => import('src/pages/sign-up'));
+export const VerifyEmailPendingPage = lazy(() => import('src/pages/verify-email-pending'));
+export const ForgotPasswordPage = lazy(() => import('src/pages/forgot-password'));
+export const ResetPasswordPage = lazy(() => import('src/pages/reset-password'));
+export const PendingApprovalPage = lazy(() => import('src/pages/pending-approval'));
+export const AccountSuspendedPage = lazy(() => import('src/pages/account-suspended'));
+export const UnauthorizedPage = lazy(() => import('src/pages/unauthorized'));
 export const ProductsPage = lazy(() => import('src/pages/products'));
 export const Page404 = lazy(() => import('src/pages/page-not-found'));
 
@@ -69,6 +75,54 @@ export const routesSection: RouteObject[] = [
     element: (
       <AuthLayout>
         <SignUpPage />
+      </AuthLayout>
+    ),
+  },
+  {
+    path: 'verify-email-pending',
+    element: (
+      <AuthLayout>
+        <VerifyEmailPendingPage />
+      </AuthLayout>
+    ),
+  },
+  {
+    path: 'forgot-password',
+    element: (
+      <AuthLayout>
+        <ForgotPasswordPage />
+      </AuthLayout>
+    ),
+  },
+  {
+    path: 'reset-password',
+    element: (
+      <AuthLayout>
+        <ResetPasswordPage />
+      </AuthLayout>
+    ),
+  },
+  {
+    path: 'pending-approval',
+    element: (
+      <AuthLayout>
+        <PendingApprovalPage />
+      </AuthLayout>
+    ),
+  },
+  {
+    path: 'account-suspended',
+    element: (
+      <AuthLayout>
+        <AccountSuspendedPage />
+      </AuthLayout>
+    ),
+  },
+  {
+    path: 'unauthorized',
+    element: (
+      <AuthLayout>
+        <UnauthorizedPage />
       </AuthLayout>
     ),
   },

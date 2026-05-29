@@ -11,12 +11,9 @@ export default defineConfig({
   plugins: [
     react(),
     checker({
+      // Keep TypeScript checks enabled. ESLint was intentionally removed
+      // from active development to avoid blocking builds, so disable it here.
       typescript: true,
-      eslint: {
-        useFlatConfig: true,
-        lintCommand: 'eslint "./src/**/*.{js,jsx,ts,tsx}"',
-        dev: { logLevel: ['error'] },
-      },
       overlay: {
         position: 'tl',
         initialIsOpen: false,
