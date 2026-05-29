@@ -1,19 +1,22 @@
 import { useState, useCallback } from 'react';
 
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
-import InputAdornment from '@mui/material/InputAdornment';
-import Link from '@mui/material/Link';
-import TextField from '@mui/material/TextField';
-import Checkbox from '@mui/material/Checkbox';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import Typography from '@mui/material/Typography';
+import {
+  Box,
+  Button,
+  IconButton,
+  InputAdornment,
+  Link,
+  TextField,
+  Checkbox,
+  FormControlLabel,
+  Typography,
+} from '@mui/material';
 
-import { useRouter } from 'src/routes/hooks';
-import { useAuthActions, useAuth } from 'src/services/auth/auth.hooks';
+import { useRouter } from '../../routes/hooks';
+import { useAuthActions, useAuth } from '../../services/auth/auth.hooks';
+import { useAuthStore } from '../../services/auth/auth.store';
 
-import { Iconify } from 'src/components/iconify';
+import { Iconify } from '../../components/iconify';
 
 // ----------------------------------------------------------------------
 
@@ -34,8 +37,8 @@ export function SignInView() {
       try {
         await login(email, password);
         // after login the store populates user/role via auth.store
-        // read role from store via useAuth
-        const { role } = (await import('src/services/auth/auth.store')).useAuthStore.getState();
+        // read role from store via useAuthStore
+        const { role } = useAuthStore.getState();
         if (role === 'learner') router.push('/learner');
         else if (role === 'instructor') router.push('/instructor');
         else router.push('/');

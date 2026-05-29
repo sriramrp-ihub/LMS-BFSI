@@ -1,18 +1,11 @@
 import { useState, useCallback } from 'react';
 
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
-import InputAdornment from '@mui/material/InputAdornment';
-import Link from '@mui/material/Link';
-import MenuItem from '@mui/material/MenuItem';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
+import { Box, Button, IconButton, InputAdornment, Link, MenuItem, TextField, Typography } from '@mui/material';
 
-import { useRouter } from 'src/routes/hooks';
-import { authApi } from 'src/services/auth/auth.api';
+import { useRouter } from '../../routes/hooks';
+import { authApi } from '../../services/auth/auth.api';
 
-import { Iconify } from 'src/components/iconify';
+import { Iconify } from '../../components/iconify';
 
 // ----------------------------------------------------------------------
 
@@ -29,12 +22,16 @@ export function SignUpView() {
   const handleSignUp = useCallback(
     async (e?: React.FormEvent) => {
       if (e && typeof e.preventDefault === 'function') e.preventDefault();
-      if (password !== confirmPassword) return window.alert('Passwords do not match');
+      if (password !== confirmPassword) {
+        window.alert('Passwords do not match');
+        return;
+      }
       try {
+        const payload = { fullName: name, email, password };
         if (role === 'learner') {
-          await authApi.registerLearner({ name, email, password });
+          await authApi.registerLearner(payload);
         } else {
-          await authApi.registerInstructor({ name, email, password });
+          await authApi.registerInstructor(payload);
         }
         router.push('/verify-email-pending');
       } catch (err: any) {

@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useAuthStore } from './auth.store';
+import type { User } from './auth.types';
 
 export const useAuth = () => {
   const user = useAuthStore((s) => s.user);
@@ -21,7 +22,7 @@ export const useAuthActions = () => {
     login: useCallback((email: string, password: string) => login(email, password), [login]),
     logout: useCallback(() => logout(), [logout]),
     refresh: useCallback(() => refresh(), [refresh]),
-    setUser: useCallback((u) => setUser(u), [setUser]),
+    setUser: useCallback((u: User) => setUser(u), [setUser]),
     clearAuth: useCallback(() => clearAuth(), [clearAuth]),
   };
 };
