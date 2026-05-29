@@ -8,11 +8,7 @@ import TextField from '@mui/material/TextField';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import InputAdornment from '@mui/material/InputAdornment';
-import FormControl from '@mui/material/FormControl';
-import FormLabel from '@mui/material/FormLabel';
-import RadioGroup from '@mui/material/RadioGroup';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import Radio from '@mui/material/Radio';
+import MenuItem from '@mui/material/MenuItem';
 
 import { useRouter } from 'src/routes/hooks';
 
@@ -38,17 +34,17 @@ export function SignInView() {
         flexDirection: 'column',
       }}
     >
-      <FormControl component="fieldset" sx={{ mb: 2, width: '100%' }}>
-        <FormLabel component="legend">Role</FormLabel>
-        <RadioGroup
-          row
-          value={role}
-          onChange={(e) => setRole((e.target as HTMLInputElement).value as 'learner' | 'instructor')}
-        >
-          <FormControlLabel value="learner" control={<Radio />} label="Learner" />
-          <FormControlLabel value="instructor" control={<Radio />} label="Instructor" />
-        </RadioGroup>
-      </FormControl>
+      <TextField
+        select
+        label="Role"
+        fullWidth
+        value={role}
+        onChange={(e) => setRole((e.target as HTMLInputElement).value as 'learner' | 'instructor')}
+        sx={{ mb: 2 }}
+      >
+        <MenuItem value="learner">Learner</MenuItem>
+        <MenuItem value="instructor">Instructor</MenuItem>
+      </TextField>
       <TextField
         fullWidth
         name="email"
