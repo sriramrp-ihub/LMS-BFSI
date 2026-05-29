@@ -11,6 +11,7 @@ import FormControlLabel from '@mui/material/FormControlLabel';
 import Typography from '@mui/material/Typography';
 
 import { useRouter } from 'src/routes/hooks';
+import { useAuthActions, useAuth } from 'src/services/auth/auth.hooks';
 
 import { Iconify } from 'src/components/iconify';
 
@@ -21,10 +22,29 @@ export function SignInView() {
 
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
+  const [email, setEmail] = useState('hello@gmail.com');
+  const [password, setPassword] = useState('@demo1234');
 
-  const handleSignIn = useCallback(() => {
-    router.push('/');
-  }, [router]);
+  const { login, refresh } = useAuthActions();
+  const { isLoading } = useAuth();
+
+  const handleSignIn = useCallback(
+    async (e?: React.FormEvent) => {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      try {
+        await login(email, password);
+        // after login the store populates user/role via auth.store
+        // read role from store via useAuth
+        const { role } = (await import('src/services/auth/auth.store')).useAuthStore.getState();
+        if (role === 'learner') router.push('/learner');
+        else if (role === 'instructor') router.push('/instructor');
+        else router.push('/');
+      } catch (err: any) {
+        window.alert(err?.message || 'Sign in failed');
+      }
+    },
+    [email, password, login, router]
+  );
 
   const renderForm = (
     <Box
@@ -39,7 +59,8 @@ export function SignInView() {
         fullWidth
         name="email"
         label="Email address"
-        defaultValue="hello@gmail.com"
+        value={email}
+        onChange={(e) => setEmail((e.target as HTMLInputElement).value)}
         sx={{ mb: 3 }}
         slotProps={{
           inputLabel: { shrink: true },
@@ -50,7 +71,8 @@ export function SignInView() {
         fullWidth
         name="password"
         label="Password"
-        defaultValue="@demo1234"
+        value={password}
+        onChange={(e) => setPassword((e.target as HTMLInputElement).value)}
         type={showPassword ? 'text' : 'password'}
         slotProps={{
           inputLabel: { shrink: true },

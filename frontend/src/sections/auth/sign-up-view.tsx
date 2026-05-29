@@ -10,6 +10,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
 import { useRouter } from 'src/routes/hooks';
+import { authApi } from 'src/services/auth/auth.api';
 
 import { Iconify } from 'src/components/iconify';
 
@@ -20,11 +21,28 @@ export function SignUpView() {
 
   const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState<'learner' | 'instructor'>('learner');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
 
-  const handleSignUp = useCallback(() => {
-    // placeholder: after signup redirect to home
-    router.push('/');
-  }, [router]);
+  const handleSignUp = useCallback(
+    async (e?: React.FormEvent) => {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      if (password !== confirmPassword) return window.alert('Passwords do not match');
+      try {
+        if (role === 'learner') {
+          await authApi.registerLearner({ name, email, password });
+        } else {
+          await authApi.registerInstructor({ name, email, password });
+        }
+        router.push('/verify-email-pending');
+      } catch (err: any) {
+        window.alert(err?.message || 'Registration failed');
+      }
+    },
+    [role, name, email, password, confirmPassword, router]
+  );
 
   const renderForm = (
     <Box
@@ -49,6 +67,8 @@ export function SignUpView() {
         fullWidth
         name="name"
         label="Full name"
+        value={name}
+        onChange={(e) => setName((e.target as HTMLInputElement).value)}
         sx={{ mb: 3 }}
         slotProps={{
           inputLabel: { shrink: true },
@@ -59,6 +79,8 @@ export function SignUpView() {
         fullWidth
         name="email"
         label="Email address"
+        value={email}
+        onChange={(e) => setEmail((e.target as HTMLInputElement).value)}
         sx={{ mb: 3 }}
         slotProps={{
           inputLabel: { shrink: true },
@@ -69,6 +91,8 @@ export function SignUpView() {
         fullWidth
         name="password"
         label="Password"
+        value={password}
+        onChange={(e) => setPassword((e.target as HTMLInputElement).value)}
         type={showPassword ? 'text' : 'password'}
         slotProps={{
           inputLabel: { shrink: true },
@@ -89,6 +113,8 @@ export function SignUpView() {
         fullWidth
         name="confirmPassword"
         label="Confirm password"
+        value={confirmPassword}
+        onChange={(e) => setConfirmPassword((e.target as HTMLInputElement).value)}
         type={showPassword ? 'text' : 'password'}
         slotProps={{
           inputLabel: { shrink: true },
