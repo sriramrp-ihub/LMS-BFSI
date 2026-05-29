@@ -1,6 +1,6 @@
 import create from 'zustand';
-import type { User, Role } from './auth.types';
 import { authApi } from './auth.api';
+import type { User, Role } from './auth.types';
 
 type AuthState = {
   user: User | null;
