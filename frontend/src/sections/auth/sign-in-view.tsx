@@ -5,8 +5,9 @@ import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
 import Link from '@mui/material/Link';
-import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
+import Checkbox from '@mui/material/Checkbox';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import Typography from '@mui/material/Typography';
 
 import { useRouter } from 'src/routes/hooks';
@@ -19,7 +20,7 @@ export function SignInView() {
   const router = useRouter();
 
   const [showPassword, setShowPassword] = useState(false);
-  const [role, setRole] = useState<'learner' | 'instructor'>('learner');
+  const [rememberMe, setRememberMe] = useState(false);
 
   const handleSignIn = useCallback(() => {
     router.push('/');
@@ -33,17 +34,7 @@ export function SignInView() {
         flexDirection: 'column',
       }}
     >
-      <TextField
-        select
-        label="Role"
-        fullWidth
-        value={role}
-        onChange={(e) => setRole((e.target as HTMLInputElement).value as 'learner' | 'instructor')}
-        sx={{ mb: 2 }}
-      >
-        <MenuItem value="learner">Learner</MenuItem>
-        <MenuItem value="instructor">Instructor</MenuItem>
-      </TextField>
+      {/* Role selector removed: SignIn uses Email + Password only */}
       <TextField
         fullWidth
         name="email"
@@ -74,6 +65,12 @@ export function SignInView() {
           },
         }}
         sx={{ mb: 3 }}
+      />
+
+      <FormControlLabel
+        control={<Checkbox checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />}
+        label="Remember me"
+        sx={{ alignSelf: 'flex-start', mb: 1.5 }}
       />
 
       <Link variant="body2" color="inherit" sx={{ alignSelf: 'flex-end', mb: 1.5 }}>
