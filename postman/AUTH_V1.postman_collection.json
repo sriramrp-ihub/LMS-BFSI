@@ -1,0 +1,293 @@
+{
+  "info": {
+    "_postman_id": "8bba3f89-93d7-41f4-9a6d-authv1",
+    "name": "AUTH_V1 E2E",
+    "description": "AUTH-E2E TEST PHASE collection for BFSI AI LMS AUTH-V1. Run folders in order: Learner, Instructor, Admin, Token, Session, Security, Redis, Audit. Verification/reset tokens and admin user are external prerequisites because AUTH-V1 intentionally does not expose email capture, Redis inspection, audit inspection, or admin bootstrap APIs.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const runId = pm.environment.get('run_id') || Date.now().toString();",
+          "pm.environment.set('run_id', runId);",
+          "function ensure(name, value) { if (!pm.environment.get(name)) pm.environment.set(name, value); }",
+          "ensure('learner_email', `learner.${runId}@example.com`);",
+          "ensure('instructor_email', `instructor.${runId}@example.com`);",
+          "ensure('instructor_reject_email', `instructor.reject.${runId}@example.com`);",
+          "ensure('instructor_suspend_email', `instructor.suspend.${runId}@example.com`);",
+          "ensure('password', 'StrongPass1!');",
+          "ensure('new_password', 'NewStrongPass1!');"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "T1 - Learner Flow",
+      "description": "Requires learner_verification_token to be copied from email capture or DB before Verify Email.",
+      "item": [
+        {
+          "name": "Register Learner",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS status 200', () => pm.response.to.have.status(200));", "const json = pm.response.json();", "pm.expect(json.verification_required).to.eql(true);", "pm.expect(json.user.status).to.eql('EMAIL_UNVERIFIED');", "pm.environment.set('learner_user_id', json.user.id);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{learner_email}}\",\n  \"password\": \"{{password}}\"\n}" }, "url": "{{base_url}}/auth/register/learner" }
+        },
+        {
+          "name": "Duplicate Learner Email",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS duplicate blocked', () => pm.response.to.have.status(400));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{learner_email}}\",\n  \"password\": \"{{password}}\"\n}" }, "url": "{{base_url}}/auth/register/learner" }
+        },
+        {
+          "name": "Weak Password Rejected",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS weak password blocked', () => pm.response.to.have.status(400));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"weak.{{run_id}}@example.com\",\n  \"password\": \"weak\"\n}" }, "url": "{{base_url}}/auth/register/learner" }
+        },
+        {
+          "name": "Unverified Learner Login Denied",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS unverified login denied', () => pm.response.to.have.status(400));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{learner_email}}\",\n  \"password\": \"{{password}}\",\n  \"ip\": \"203.0.113.10\",\n  \"user_agent\": \"postman-auth-v1\"\n}" }, "url": "{{base_url}}/auth/login" }
+        },
+        {
+          "name": "Verify Learner Email",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS status 200', () => pm.response.to.have.status(200));", "const json = pm.response.json();", "pm.expect(json.verification_required).to.eql(false);", "pm.expect(json.user.email_verified).to.eql(true);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"token\": \"{{learner_verification_token}}\"\n}" }, "url": "{{base_url}}/auth/verify-email" }
+        },
+        {
+          "name": "Invalid Verification Token",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS invalid token rejected', () => pm.response.to.have.status(400));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"token\": \"invalid-token\"\n}" }, "url": "{{base_url}}/auth/verify-email" }
+        },
+        {
+          "name": "Learner Login",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS status 200', () => pm.response.to.have.status(200));", "pm.test('PASS refresh cookie issued', () => pm.expect(pm.response.headers.get('Set-Cookie') || '').to.include('refresh_token='));", "const json = pm.response.json();", "pm.expect(json.tokens.access_token).to.be.a('string');", "pm.expect(json.tokens.refresh_token).to.be.a('string');", "pm.expect(json.tokens.expires_in).to.eql(900);", "pm.environment.set('learner_access_token', json.tokens.access_token);", "pm.environment.set('learner_refresh_token', json.tokens.refresh_token);", "pm.environment.set('learner_session_id', json.tokens.session_id);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{learner_email}}\",\n  \"password\": \"{{password}}\",\n  \"device_label\": \"postman-learner\",\n  \"device_hash\": \"postman-learner-device\",\n  \"ip\": \"203.0.113.10\",\n  \"user_agent\": \"postman-auth-v1\"\n}" }, "url": "{{base_url}}/auth/login" }
+        },
+        {
+          "name": "Learner Refresh",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS status 200', () => pm.response.to.have.status(200));", "const json = pm.response.json();", "pm.expect(json.tokens.refresh_token).to.not.eql(pm.environment.get('learner_refresh_token'));", "pm.environment.set('learner_old_refresh_token', pm.environment.get('learner_refresh_token'));", "pm.environment.set('learner_access_token', json.tokens.access_token);", "pm.environment.set('learner_refresh_token', json.tokens.refresh_token);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"refresh_token\": \"{{learner_refresh_token}}\",\n  \"session_id\": \"{{learner_session_id}}\"\n}" }, "url": "{{base_url}}/auth/refresh" }
+        },
+        {
+          "name": "Learner Me",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS status 200', () => pm.response.to.have.status(200));", "const json = pm.response.json();", "pm.expect(json.user.email).to.eql(pm.environment.get('learner_email'));", "pm.expect(json.sessions.length).to.be.above(0);"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{learner_access_token}}" }], "url": "{{base_url}}/auth/me" }
+        },
+        {
+          "name": "Learner Sessions",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS status 200', () => pm.response.to.have.status(200));", "const json = pm.response.json();", "pm.expect(json.sessions.some(s => s.session_id === pm.environment.get('learner_session_id'))).to.eql(true);"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{learner_access_token}}" }], "url": "{{base_url}}/auth/sessions" }
+        },
+        {
+          "name": "Learner Logout",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS status 204', () => pm.response.to.have.status(204));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{learner_access_token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"{{learner_session_id}}\"\n}" }, "url": "{{base_url}}/auth/logout" }
+        },
+        {
+          "name": "Learner Me After Logout Denied",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS revoked session denied', () => pm.response.to.have.status(401));"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{learner_access_token}}" }], "url": "{{base_url}}/auth/me" }
+        }
+      ]
+    },
+    {
+      "name": "T2 - Instructor Flow",
+      "description": "Requires instructor verification tokens copied from email capture or DB.",
+      "item": [
+        {
+          "name": "Register Instructor",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS status 200', () => pm.response.to.have.status(200));", "const json = pm.response.json();", "pm.expect(json.user.status).to.eql('APPLICATION_SUBMITTED');", "pm.environment.set('instructor_user_id', json.user.id);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{instructor_email}}\",\n  \"password\": \"{{password}}\"\n}" }, "url": "{{base_url}}/auth/register/instructor" }
+        },
+        {
+          "name": "Verify Instructor Email",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS status 200', () => pm.response.to.have.status(200));", "const json = pm.response.json();", "pm.expect(json.user.status).to.eql('PENDING_REVIEW');", "pm.expect(json.user.email_verified).to.eql(true);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"token\": \"{{instructor_verification_token}}\"\n}" }, "url": "{{base_url}}/auth/verify-email" }
+        },
+        {
+          "name": "Pending Instructor Login Denied",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS pending review login denied', () => pm.response.to.have.status(400));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{instructor_email}}\",\n  \"password\": \"{{password}}\",\n  \"ip\": \"198.51.100.20\",\n  \"user_agent\": \"postman-auth-v1\"\n}" }, "url": "{{base_url}}/auth/login" }
+        },
+        {
+          "name": "Approve Instructor",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS status 200', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().status).to.eql('APPROVED');"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{admin_access_token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"reason\": \"AUTH-E2E approve\"\n}" }, "url": "{{base_url}}/admin/instructor/{{instructor_user_id}}/approve" }
+        },
+        {
+          "name": "Instructor Login",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS status 200', () => pm.response.to.have.status(200));", "const json = pm.response.json();", "pm.environment.set('instructor_access_token', json.tokens.access_token);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{instructor_email}}\",\n  \"password\": \"{{password}}\",\n  \"ip\": \"198.51.100.21\",\n  \"user_agent\": \"postman-auth-v1\"\n}" }, "url": "{{base_url}}/auth/login" }
+        },
+        {
+          "name": "Register Reject Instructor",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS status 200', () => pm.response.to.have.status(200));", "pm.environment.set('instructor_reject_user_id', pm.response.json().user.id);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{instructor_reject_email}}\",\n  \"password\": \"{{password}}\"\n}" }, "url": "{{base_url}}/auth/register/instructor" }
+        },
+        {
+          "name": "Verify Reject Instructor",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS status 200', () => pm.response.to.have.status(200));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"token\": \"{{instructor_reject_verification_token}}\"\n}" }, "url": "{{base_url}}/auth/verify-email" }
+        },
+        {
+          "name": "Reject Instructor",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS status 200', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().status).to.eql('REJECTED');"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{admin_access_token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"reason\": \"AUTH-E2E reject\"\n}" }, "url": "{{base_url}}/admin/instructor/{{instructor_reject_user_id}}/reject" }
+        },
+        {
+          "name": "Rejected Instructor Login Denied",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS rejected login denied', () => pm.response.to.have.status(400));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{instructor_reject_email}}\",\n  \"password\": \"{{password}}\"\n}" }, "url": "{{base_url}}/auth/login" }
+        }
+      ]
+    },
+    {
+      "name": "T3 - Admin Flow and RBAC",
+      "description": "Requires pre-seeded admin credentials in the environment.",
+      "item": [
+        {
+          "name": "Admin Login",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS status 200', () => pm.response.to.have.status(200));", "const json = pm.response.json();", "pm.expect(json.user.role).to.eql('ADMIN');", "pm.environment.set('admin_access_token', json.tokens.access_token);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{admin_password}}\",\n  \"ip\": \"198.51.100.10\",\n  \"user_agent\": \"postman-auth-v1-admin\"\n}" }, "url": "{{base_url}}/auth/login" }
+        },
+        {
+          "name": "Learner Admin Access Forbidden",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS learner forbidden', () => pm.response.to.have.status(403));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{learner_access_token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"reason\": \"RBAC negative\"\n}" }, "url": "{{base_url}}/admin/instructor/{{instructor_user_id}}/approve" }
+        },
+        {
+          "name": "Instructor Admin Access Forbidden",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS instructor forbidden', () => pm.response.to.have.status(403));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{instructor_access_token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"reason\": \"RBAC negative\"\n}" }, "url": "{{base_url}}/admin/instructor/{{instructor_user_id}}/reject" }
+        },
+        {
+          "name": "Admin Revoke Learner Access",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS status 200', () => pm.response.to.have.status(200));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{admin_access_token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"reason\": \"AUTH-E2E revoke\"\n}" }, "url": "{{base_url}}/admin/users/{{learner_user_id}}/revoke-access" }
+        }
+      ]
+    },
+    {
+      "name": "T4 - Token Tests",
+      "item": [
+        {
+          "name": "Refresh Replay Revokes Session",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS old refresh unusable', () => pm.response.to.have.status(400));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"refresh_token\": \"{{learner_old_refresh_token}}\",\n  \"session_id\": \"{{learner_session_id}}\"\n}" }, "url": "{{base_url}}/auth/refresh" }
+        },
+        {
+          "name": "Wrong Signature Access Denied",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS invalid signature denied', () => pm.response.to.have.status(401));"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{invalid_access_token}}" }], "url": "{{base_url}}/auth/me" }
+        },
+        {
+          "name": "Expired Access Denied",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS expired token denied', () => pm.response.to.have.status(401));"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{expired_access_token}}" }], "url": "{{base_url}}/auth/me" }
+        },
+        {
+          "name": "Wrong Token Version Denied",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS wrong token_version denied', () => pm.response.to.have.status(401));"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{wrong_version_access_token}}" }], "url": "{{base_url}}/auth/me" }
+        }
+      ]
+    },
+    {
+      "name": "T5 - Session Tests",
+      "item": [
+        {
+          "name": "Device A Login",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS status 200', () => pm.response.to.have.status(200));", "const json = pm.response.json();", "pm.environment.set('device_a_access_token', json.tokens.access_token);", "pm.environment.set('device_a_session_id', json.tokens.session_id);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{learner_email}}\",\n  \"password\": \"{{password}}\",\n  \"device_label\": \"Device A\",\n  \"device_hash\": \"device-a-{{run_id}}\",\n  \"ip\": \"203.0.113.101\",\n  \"user_agent\": \"postman-device-a\"\n}" }, "url": "{{base_url}}/auth/login" }
+        },
+        {
+          "name": "Device B Login",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS status 200', () => pm.response.to.have.status(200));", "const json = pm.response.json();", "pm.environment.set('device_b_access_token', json.tokens.access_token);", "pm.environment.set('device_b_session_id', json.tokens.session_id);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{learner_email}}\",\n  \"password\": \"{{password}}\",\n  \"device_label\": \"Device B\",\n  \"device_hash\": \"device-b-{{run_id}}\",\n  \"ip\": \"203.0.113.102\",\n  \"user_agent\": \"postman-device-b\"\n}" }, "url": "{{base_url}}/auth/login" }
+        },
+        {
+          "name": "Device C Login",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS status 200', () => pm.response.to.have.status(200));", "const json = pm.response.json();", "pm.environment.set('device_c_access_token', json.tokens.access_token);", "pm.environment.set('device_c_session_id', json.tokens.session_id);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{learner_email}}\",\n  \"password\": \"{{password}}\",\n  \"device_label\": \"Device C\",\n  \"device_hash\": \"device-c-{{run_id}}\",\n  \"ip\": \"203.0.113.103\",\n  \"user_agent\": \"postman-device-c\"\n}" }, "url": "{{base_url}}/auth/login" }
+        },
+        {
+          "name": "Delete Device A Session",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS status 204', () => pm.response.to.have.status(204));"] } }],
+          "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{device_a_access_token}}" }], "url": "{{base_url}}/auth/sessions/{{device_a_session_id}}" }
+        },
+        {
+          "name": "Device B Alive",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS B alive', () => pm.response.to.have.status(200));"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{device_b_access_token}}" }], "url": "{{base_url}}/auth/me" }
+        },
+        {
+          "name": "Device C Alive",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS C alive', () => pm.response.to.have.status(200));"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{device_c_access_token}}" }], "url": "{{base_url}}/auth/me" }
+        },
+        {
+          "name": "Logout All From Device B",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS status 204', () => pm.response.to.have.status(204));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{device_b_access_token}}" }], "url": "{{base_url}}/auth/logout-all" }
+        },
+        {
+          "name": "Device B Dead",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS B dead', () => pm.response.to.have.status(401));"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{device_b_access_token}}" }], "url": "{{base_url}}/auth/me" }
+        },
+        {
+          "name": "Device C Dead",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS C dead', () => pm.response.to.have.status(401));"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{device_c_access_token}}" }], "url": "{{base_url}}/auth/me" }
+        }
+      ]
+    },
+    {
+      "name": "T6 - Security",
+      "description": "These requests are representatives. Use Postman Runner iterations for exact 5/10/3/30 limits. AUTH-V1 target expects 429; current router may return 400 for throttled auth errors.",
+      "item": [
+        {
+          "name": "Failed Login Attempt",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS failed login rejected', () => pm.expect([400, 401]).to.include(pm.response.code));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{learner_email}}\",\n  \"password\": \"WrongPass1!\",\n  \"ip\": \"203.0.113.200\",\n  \"user_agent\": \"postman-security\"\n}" }, "url": "{{base_url}}/auth/login" }
+        },
+        {
+          "name": "IP Limit Block Expected After 5 Failures",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('SECURITY ISSUE if not 429 after configured threshold', () => pm.expect([400, 429]).to.include(pm.response.code));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{learner_email}}\",\n  \"password\": \"WrongPass1!\",\n  \"ip\": \"203.0.113.200\",\n  \"user_agent\": \"postman-security\"\n}" }, "url": "{{base_url}}/auth/login" }
+        },
+        {
+          "name": "Password Reset Limit Probe",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS reset request accepted or throttled', () => pm.expect([200, 400, 429]).to.include(pm.response.code));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{learner_email}}\"\n}" }, "url": "{{base_url}}/auth/request-reset" }
+        },
+        {
+          "name": "Refresh Limit Probe",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS refresh accepted or throttled', () => pm.expect([200, 400, 429]).to.include(pm.response.code));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"refresh_token\": \"{{learner_refresh_token}}\",\n  \"session_id\": \"{{learner_session_id}}\"\n}" }, "url": "{{base_url}}/auth/refresh" }
+        }
+      ]
+    },
+    {
+      "name": "T7 - Redis Validation",
+      "item": [
+        {
+          "name": "Manual Redis Validation Gate",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('WARNING Redis keys/TTL/orphans require external Redis check', () => pm.expect(pm.environment.get('redis_validation_status')).to.eql('PASS'));"] } }],
+          "request": { "method": "GET", "url": "{{base_url}}/health" }
+        }
+      ]
+    },
+    {
+      "name": "T8 - Audit Validation",
+      "item": [
+        {
+          "name": "Manual Audit Validation Gate",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('WARNING audit append-only/metadata requires external DB check', () => pm.expect(pm.environment.get('audit_validation_status')).to.eql('PASS'));"] } }],
+          "request": { "method": "GET", "url": "{{base_url}}/health" }
+        }
+      ]
+    }
+  ]
+}

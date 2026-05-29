@@ -1,0 +1,14 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+alembic
+redis
+qdrant-client
+minio
+celery
+pydantic-settings
+psycopg2-binary
+PyJWT
+cryptography
+bcrypt
+email-validator

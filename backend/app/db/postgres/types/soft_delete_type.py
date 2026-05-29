@@ -1,0 +1,1 @@
+"""Soft delete type placeholder."""

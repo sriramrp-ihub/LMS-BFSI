@@ -1,0 +1,1 @@
+"""Analytics partition placeholder."""

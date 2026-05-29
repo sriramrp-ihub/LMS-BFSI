@@ -1,0 +1,1 @@
+"""Soft delete trigger placeholder."""

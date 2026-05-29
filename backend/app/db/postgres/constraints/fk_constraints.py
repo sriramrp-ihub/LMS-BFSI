@@ -1,0 +1,1 @@
+"""Foreign-key constraint placeholder."""

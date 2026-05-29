@@ -1,0 +1,158 @@
+"""Redis-backed auth session and attempt storage."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from typing import Any, Protocol
+
+from redis import Redis
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _decode(value: str | bytes) -> str:
+    return value.decode("utf-8") if isinstance(value, bytes) else value
+
+
+class AuthStore(Protocol):
+    def store_session(self, session_id: str, user_id: str, payload: dict[str, Any], ttl_seconds: int) -> None: ...
+    def lookup_session(self, session_id: str) -> dict[str, Any] | None: ...
+    def list_user_sessions(self, user_id: str) -> list[dict[str, Any]]: ...
+    def revoke_session(self, session_id: str, user_id: str | None = None) -> None: ...
+    def revoke_user_sessions(self, user_id: str) -> None: ...
+    def cleanup(self) -> None: ...
+    def increment_counter(self, key: str, ttl_seconds: int) -> int: ...
+    def get_counter(self, key: str) -> int: ...
+    def clear_counter(self, key: str) -> None: ...
+
+
+@dataclass(slots=True)
+class InMemoryAuthStore:
+    sessions: dict[str, dict[str, Any]] = field(default_factory=dict)
+    user_sessions: dict[str, set[str]] = field(default_factory=dict)
+    counters: dict[str, tuple[int, datetime]] = field(default_factory=dict)
+
+    def store_session(self, session_id: str, user_id: str, payload: dict[str, Any], ttl_seconds: int) -> None:
+        payload = dict(payload)
+        payload["expires_at"] = _utcnow() + timedelta(seconds=ttl_seconds)
+        self.sessions[session_id] = payload
+        self.user_sessions.setdefault(user_id, set()).add(session_id)
+
+    def lookup_session(self, session_id: str) -> dict[str, Any] | None:
+        payload = self.sessions.get(session_id)
+        if payload is None:
+            return None
+        expires_at = payload.get("expires_at")
+        if isinstance(expires_at, datetime) and expires_at < _utcnow():
+            self.revoke_session(session_id)
+            return None
+        return dict(payload)
+
+    def list_user_sessions(self, user_id: str) -> list[dict[str, Any]]:
+        sessions: list[dict[str, Any]] = []
+        for session_id in list(self.user_sessions.get(user_id, set())):
+            session = self.lookup_session(session_id)
+            if session is not None:
+                session["session_id"] = session_id
+                sessions.append(session)
+        return sessions
+
+    def revoke_session(self, session_id: str, user_id: str | None = None) -> None:
+        payload = self.sessions.pop(session_id, None)
+        resolved_user_id = user_id or (str(payload.get("user_id")) if payload else None)
+        if resolved_user_id is not None:
+            self.user_sessions.get(resolved_user_id, set()).discard(session_id)
+
+    def revoke_user_sessions(self, user_id: str) -> None:
+        for session_id in list(self.user_sessions.get(user_id, set())):
+            self.sessions.pop(session_id, None)
+        self.user_sessions.pop(user_id, None)
+
+    def cleanup(self) -> None:
+        for session_id in list(self.sessions):
+            self.lookup_session(session_id)
+
+    def increment_counter(self, key: str, ttl_seconds: int) -> int:
+        current_count, expires_at = self.counters.get(key, (0, _utcnow()))
+        if expires_at < _utcnow():
+            current_count = 0
+        current_count += 1
+        self.counters[key] = (current_count, _utcnow() + timedelta(seconds=ttl_seconds))
+        return current_count
+
+    def get_counter(self, key: str) -> int:
+        current_count, expires_at = self.counters.get(key, (0, _utcnow()))
+        if expires_at < _utcnow():
+            return 0
+        return current_count
+
+    def clear_counter(self, key: str) -> None:
+        self.counters.pop(key, None)
+
+
+class RedisAuthStore:
+    def __init__(self, client: Redis):
+        self.client = client
+
+    def store_session(self, session_id: str, user_id: str, payload: dict[str, Any], ttl_seconds: int) -> None:
+        session_key = f"session:{session_id}"
+        user_key = f"user_sessions:{user_id}"
+        encoded_payload = json.dumps({**payload, "session_id": session_id})
+        pipe = self.client.pipeline()
+        pipe.set(session_key, encoded_payload, ex=ttl_seconds)
+        pipe.sadd(user_key, session_id)
+        pipe.expire(user_key, ttl_seconds)
+        pipe.execute()
+
+    def lookup_session(self, session_id: str) -> dict[str, Any] | None:
+        raw_value = self.client.get(f"session:{session_id}")
+        return json.loads(raw_value) if raw_value else None
+
+    def list_user_sessions(self, user_id: str) -> list[dict[str, Any]]:
+        sessions: list[dict[str, Any]] = []
+        for session_id in self.client.smembers(f"user_sessions:{user_id}"):
+            session = self.lookup_session(_decode(session_id))
+            if session is not None:
+                sessions.append(session)
+        return sessions
+
+    def revoke_session(self, session_id: str, user_id: str | None = None) -> None:
+        session = self.lookup_session(session_id)
+        resolved_user_id = user_id or (str(session.get("user_id")) if session else None)
+        pipe = self.client.pipeline()
+        pipe.delete(f"session:{session_id}")
+        if resolved_user_id is not None:
+            pipe.srem(f"user_sessions:{resolved_user_id}", session_id)
+        pipe.execute()
+
+    def revoke_user_sessions(self, user_id: str) -> None:
+        session_ids = list(self.client.smembers(f"user_sessions:{user_id}"))
+        pipe = self.client.pipeline()
+        for session_id in session_ids:
+            pipe.delete(f"session:{_decode(session_id)}")
+        pipe.delete(f"user_sessions:{user_id}")
+        pipe.execute()
+
+    def cleanup(self) -> None:
+        for user_key in self.client.scan_iter(match="user_sessions:*"):
+            user_key = user_key if isinstance(user_key, str) else user_key.decode("utf-8")
+            for session_id in list(self.client.smembers(user_key)):
+                if not self.client.exists(f"session:{_decode(session_id)}"):
+                    self.client.srem(user_key, session_id)
+
+    def increment_counter(self, key: str, ttl_seconds: int) -> int:
+        value = self.client.incr(key)
+        if value == 1:
+            self.client.expire(key, ttl_seconds)
+        return int(value)
+
+    def get_counter(self, key: str) -> int:
+        raw_value = self.client.get(key)
+        return int(raw_value) if raw_value else 0
+
+    def clear_counter(self, key: str) -> None:
+        self.client.delete(key)

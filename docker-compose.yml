@@ -1,0 +1,184 @@
+name: bfsi-ai-lms
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: bfsi-backend
+    env_file:
+      - ./env/.env.dev
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - bfsi_internal
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: bfsi-postgres
+    command:
+      - postgres
+      - -c
+      - logging_collector=on
+      - -c
+      - log_destination=stderr
+      - -c
+      - log_statement=all
+      - -c
+      - log_directory=/var/lib/postgresql/data/log
+      - -c
+      - log_filename=postgresql.log
+    env_file:
+      - ./env/.env.dev
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-bfsi_lms}
+      POSTGRES_USER: ${POSTGRES_USER:-bfsi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bfsi}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+    networks:
+      - bfsi_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-bfsi} -d ${POSTGRES_DB:-bfsi_lms}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: bfsi-redis
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    networks:
+      - bfsi_internal
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  qdrant:
+    image: qdrant/qdrant:v1.13.4
+    container_name: bfsi-qdrant
+    volumes:
+      - qdrant_storage:/qdrant/storage
+    restart: unless-stopped
+    networks:
+      - bfsi_internal
+    healthcheck:
+      test: ["CMD-SHELL", "bash -ec 'exec 3<>/dev/tcp/127.0.0.1/6333'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    image: minio/minio:latest
+    container_name: bfsi-minio
+    command: server /data --console-address ":9001"
+    env_file:
+      - ./env/.env.dev
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
+    volumes:
+      - minio_data:/data
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    restart: unless-stopped
+    networks:
+      - bfsi_internal
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9000/minio/health/live >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  celery_worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: bfsi-celery-worker
+    env_file:
+      - ./env/.env.dev
+    command: sh -c "python -c 'from app.workers import bootstrap_workers; from app.core.config import get_settings; bootstrap_workers(get_settings())' && tail -f /dev/null"
+    volumes:
+      - ./backend:/app
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - bfsi_internal
+
+  celery_beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: bfsi-celery-beat
+    env_file:
+      - ./env/.env.dev
+    command: sh -c "python -c 'from app.workers import bootstrap_workers; from app.core.config import get_settings; bootstrap_workers(get_settings())' && tail -f /dev/null"
+    volumes:
+      - ./backend:/app
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - bfsi_internal
+
+  monitoring:
+    image: alpine:3.20
+    profiles: ["future"]
+    command: ["sh", "-c", "echo monitoring placeholder && tail -f /dev/null"]
+    networks:
+      - bfsi_internal
+
+  nginx:
+    image: nginx:alpine
+    profiles: ["future"]
+    command: ["sh", "-c", "echo nginx placeholder && tail -f /dev/null"]
+    networks:
+      - bfsi_internal
+
+volumes:
+  postgres_data:
+  redis_data:
+  qdrant_storage:
+  minio_data:
+
+networks:
+  bfsi_internal:
+    driver: bridge
+

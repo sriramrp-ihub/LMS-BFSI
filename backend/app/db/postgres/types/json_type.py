@@ -1,0 +1,1 @@
+"""JSON type placeholder."""

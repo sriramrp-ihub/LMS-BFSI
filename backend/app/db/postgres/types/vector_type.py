@@ -1,0 +1,1 @@
+"""Vector type placeholder."""

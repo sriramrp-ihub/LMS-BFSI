@@ -1,0 +1,1 @@
+"""LMS schema placeholder namespace."""
