@@ -56,10 +56,14 @@ class SessionService:
                 "status": SessionStatus.ACTIVE.value,
                 "role": user.role,
                 "token_version": user.token_version,
+                "refresh_hash": refresh_hash,
             },
             ttl_seconds,
         )
         return session
+
+    def lookup_session_id_by_refresh_hash(self, refresh_hash: str) -> str | None:
+        return self.store.lookup_session_id_by_refresh_hash(refresh_hash)
 
     def lookup_session(self, session_id: str) -> DeviceSession | None:
         return self.repository.get_device_session(session_id)
@@ -89,6 +93,7 @@ class SessionService:
                 "status": session.status,
                 "role": role,
                 "token_version": token_version,
+                "refresh_hash": session.refresh_hash,
             },
             ttl_seconds,
         )

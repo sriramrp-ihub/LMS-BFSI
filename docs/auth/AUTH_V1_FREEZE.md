@@ -340,6 +340,18 @@ Content-Type: application/json
 }
 ```
 
+AUTH-V1.1 browser hardening note:
+
+```http
+POST /auth/refresh
+Origin: http://localhost:3040
+```
+
+The cookie-only browser flow keeps the refresh token in an HttpOnly cookie and
+does not require the frontend to store or submit refresh material in the body.
+Refresh, logout, and logout-all validate the browser Origin before rotating or
+clearing the server-side session state.
+
 ```http
 POST /admin/instructor/{id}/approve
 Authorization: Bearer <admin-access-token>

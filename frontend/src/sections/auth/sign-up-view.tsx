@@ -14,7 +14,6 @@ export function SignUpView() {
 
   const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState<'learner' | 'instructor'>('learner');
-  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -27,7 +26,7 @@ export function SignUpView() {
         return;
       }
       try {
-        const payload = { fullName: name, email, password };
+        const payload = { email, password };
         if (role === 'learner') {
           await authApi.registerLearner(payload);
         } else {
@@ -38,7 +37,7 @@ export function SignUpView() {
         window.alert(err?.message || 'Registration failed');
       }
     },
-    [role, name, email, password, confirmPassword, router]
+    [role, email, password, confirmPassword, router]
   );
 
   const renderForm = (
@@ -60,18 +59,6 @@ export function SignUpView() {
         <MenuItem value="learner">Learner</MenuItem>
         <MenuItem value="instructor">Instructor</MenuItem>
       </TextField>
-      <TextField
-        fullWidth
-        name="name"
-        label="Full name"
-        value={name}
-        onChange={(e) => setName((e.target as HTMLInputElement).value)}
-        sx={{ mb: 3 }}
-        slotProps={{
-          inputLabel: { shrink: true },
-        }}
-      />
-
       <TextField
         fullWidth
         name="email"

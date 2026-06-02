@@ -1,20 +1,22 @@
 import { useState, useCallback } from 'react';
 
 import {
+  Alert,
   Box,
   Button,
+  Checkbox,
+  FormControlLabel,
   IconButton,
   InputAdornment,
   Link,
   TextField,
-  Checkbox,
-  FormControlLabel,
   Typography,
 } from '@mui/material';
 
 import { useRouter } from '../../routes/hooks';
-import { useAuthActions, useAuth } from '../../services/auth/auth.hooks';
 import { useAuthStore } from '../../services/auth/auth.store';
+import { useAuthActions, useAuth } from '../../services/auth/auth.hooks';
+import { getRoleHomePath } from '../../auth/RoleRoute';
 
 import { Iconify } from '../../components/iconify';
 
@@ -28,20 +30,15 @@ export function SignInView() {
   const [email, setEmail] = useState('hello@gmail.com');
   const [password, setPassword] = useState('@demo1234');
 
-  const { login, refresh } = useAuthActions();
-  const { isLoading } = useAuth();
+  const { login, clearAuthMessage } = useAuthActions();
+  const { isLoading, isInitializingAuth, authMessage } = useAuth();
 
   const handleSignIn = useCallback(
     async (e?: React.FormEvent) => {
       if (e && typeof e.preventDefault === 'function') e.preventDefault();
       try {
         await login(email, password);
-        // after login the store populates user/role via auth.store
-        // read role from store via useAuthStore
-        const { role } = useAuthStore.getState();
-        if (role === 'learner') router.push('/learner');
-        else if (role === 'instructor') router.push('/instructor');
-        else router.push('/');
+        router.push(getRoleHomePath(useAuthStore.getState().role));
       } catch (err: any) {
         window.alert(err?.message || 'Sign in failed');
       }
@@ -98,7 +95,7 @@ export function SignInView() {
         sx={{ alignSelf: 'flex-start', mb: 1.5 }}
       />
 
-      <Link variant="body2" color="inherit" sx={{ alignSelf: 'flex-end', mb: 1.5 }}>
+      <Link variant="body2" color="inherit" sx={{ alignSelf: 'flex-end', mb: 1.5 }} onClick={() => router.push('/forgot-password')}>
         Forgot password?
       </Link>
 
@@ -109,8 +106,9 @@ export function SignInView() {
         color="inherit"
         variant="contained"
         onClick={handleSignIn}
+        disabled={isLoading || isInitializingAuth}
       >
-        Sign in
+        {isLoading ? 'Signing in...' : 'Sign in'}
       </Button>
     </Box>
   );
@@ -127,6 +125,11 @@ export function SignInView() {
         }}
       >
         <Typography variant="h5">Sign in</Typography>
+        {authMessage ? (
+          <Alert severity="warning" sx={{ width: 1 }} onClose={() => clearAuthMessage()}>
+            {authMessage}
+          </Alert>
+        ) : null}
         <Typography
           variant="body2"
           sx={{

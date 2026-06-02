@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from urllib.parse import urlparse
+
 from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import Request
 
 from app.api.v1.auth.dependencies import get_auth_service, get_current_principal, get_request_context
 from app.core.config import AppSettings, get_settings
@@ -11,15 +14,12 @@ from app.schemas.auth import (
     AuthResponse,
     ListSessionsResponse,
     LoginRequest,
-    LogoutRequest,
     MeResponse,
     RegisterInstructorRequest,
     RegisterLearnerRequest,
-    RefreshRequest,
     RequestResetRequest,
     ResetPasswordRequest,
     ResendVerificationRequest,
-    SessionRead,
     UserRead,
     VerifyEmailRequest,
 )
@@ -39,6 +39,27 @@ def _set_refresh_cookie(response: Response, refresh_token: str, settings: AppSet
         max_age=max_age_seconds,
         path="/",
     )
+
+
+def _clear_refresh_cookie(response: Response, settings: AppSettings) -> None:
+    response.delete_cookie(settings.auth_cookie_name, path="/")
+
+
+def _validate_browser_origin(request: Request, settings: AppSettings) -> None:
+    origin = request.headers.get("origin")
+    if origin is None:
+        referer = request.headers.get("referer")
+        if referer:
+            parsed = urlparse(referer)
+            if parsed.scheme and parsed.netloc:
+                origin = f"{parsed.scheme}://{parsed.netloc}"
+
+    if origin is None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="browser origin required")
+
+    allowed_origin = settings.frontend_origin.rstrip("/")
+    if origin.rstrip("/") != allowed_origin:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="invalid browser origin")
 
 
 @auth_router.post("/register/learner", response_model=AuthResponse)
@@ -69,33 +90,36 @@ def login(payload: LoginRequest, response: Response, auth_service=Depends(get_au
 
 
 @auth_router.post("/refresh", response_model=AuthResponse)
-def refresh(payload: RefreshRequest, response: Response, auth_service=Depends(get_auth_service), settings: AppSettings = Depends(get_settings)) -> AuthResponse:
-    refresh_token = payload.refresh_token
+def refresh(request: Request, response: Response, auth_service=Depends(get_auth_service), settings: AppSettings = Depends(get_settings)) -> AuthResponse:
+    _validate_browser_origin(request, settings)
+    refresh_token = request.cookies.get(settings.auth_cookie_name)
     if refresh_token is None:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="refresh token required")
-    if payload.session_id is None:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="session id required")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="refresh cookie required")
     try:
-        result = auth_service.refresh(refresh_token=refresh_token, session_id=str(payload.session_id))
+        result = auth_service.refresh(refresh_token=refresh_token)
         if result.tokens is not None:
             _set_refresh_cookie(response, result.tokens.refresh_token, settings, result.tokens.refresh_expires_in)
         return result
+    except PermissionError as exc:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
 
 @auth_router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout(payload: LogoutRequest, response: Response, auth_service=Depends(get_auth_service), principal=Depends(get_current_principal), settings: AppSettings = Depends(get_settings)) -> Response:
+def logout(request: Request, response: Response, auth_service=Depends(get_auth_service), principal=Depends(get_current_principal), settings: AppSettings = Depends(get_settings)) -> Response:
+    _validate_browser_origin(request, settings)
     auth_service.logout(principal=principal)
-    response.delete_cookie(settings.auth_cookie_name, path="/")
+    _clear_refresh_cookie(response, settings)
     response.status_code = status.HTTP_204_NO_CONTENT
     return response
 
 
 @auth_router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)
-def logout_all(response: Response, auth_service=Depends(get_auth_service), principal=Depends(get_current_principal), settings: AppSettings = Depends(get_settings)) -> Response:
+def logout_all(request: Request, response: Response, auth_service=Depends(get_auth_service), principal=Depends(get_current_principal), settings: AppSettings = Depends(get_settings)) -> Response:
+    _validate_browser_origin(request, settings)
     auth_service.logout_all(principal=principal)
-    response.delete_cookie(settings.auth_cookie_name, path="/")
+    _clear_refresh_cookie(response, settings)
     response.status_code = status.HTTP_204_NO_CONTENT
     return response
 

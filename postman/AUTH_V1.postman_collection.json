@@ -67,7 +67,7 @@
         {
           "name": "Learner Refresh",
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS status 200', () => pm.response.to.have.status(200));", "const json = pm.response.json();", "pm.expect(json.tokens.refresh_token).to.not.eql(pm.environment.get('learner_refresh_token'));", "pm.environment.set('learner_old_refresh_token', pm.environment.get('learner_refresh_token'));", "pm.environment.set('learner_access_token', json.tokens.access_token);", "pm.environment.set('learner_refresh_token', json.tokens.refresh_token);"] } }],
-          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"refresh_token\": \"{{learner_refresh_token}}\",\n  \"session_id\": \"{{learner_session_id}}\"\n}" }, "url": "{{base_url}}/auth/refresh" }
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Origin", "value": "{{frontend_origin}}" }], "body": { "mode": "raw", "raw": "" }, "url": "{{base_url}}/auth/refresh" }
         },
         {
           "name": "Learner Me",
@@ -82,7 +82,7 @@
         {
           "name": "Learner Logout",
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS status 204', () => pm.response.to.have.status(204));"] } }],
-          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{learner_access_token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"session_id\": \"{{learner_session_id}}\"\n}" }, "url": "{{base_url}}/auth/logout" }
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{learner_access_token}}" }, { "key": "Origin", "value": "{{frontend_origin}}" }], "body": { "mode": "raw", "raw": "" }, "url": "{{base_url}}/auth/logout" }
         },
         {
           "name": "Learner Me After Logout Denied",
@@ -174,7 +174,7 @@
         {
           "name": "Refresh Replay Revokes Session",
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS old refresh unusable', () => pm.response.to.have.status(400));"] } }],
-          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"refresh_token\": \"{{learner_old_refresh_token}}\",\n  \"session_id\": \"{{learner_session_id}}\"\n}" }, "url": "{{base_url}}/auth/refresh" }
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Origin", "value": "{{frontend_origin}}" }, { "key": "Cookie", "value": "refresh_token={{learner_old_refresh_token}}" }], "body": { "mode": "raw", "raw": "" }, "url": "{{base_url}}/auth/refresh" }
         },
         {
           "name": "Wrong Signature Access Denied",
@@ -229,7 +229,7 @@
         {
           "name": "Logout All From Device B",
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS status 204', () => pm.response.to.have.status(204));"] } }],
-          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{device_b_access_token}}" }], "url": "{{base_url}}/auth/logout-all" }
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{device_b_access_token}}" }, { "key": "Origin", "value": "{{frontend_origin}}" }], "url": "{{base_url}}/auth/logout-all" }
         },
         {
           "name": "Device B Dead",
@@ -265,7 +265,7 @@
         {
           "name": "Refresh Limit Probe",
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('PASS refresh accepted or throttled', () => pm.expect([200, 400, 429]).to.include(pm.response.code));"] } }],
-          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"refresh_token\": \"{{learner_refresh_token}}\",\n  \"session_id\": \"{{learner_session_id}}\"\n}" }, "url": "{{base_url}}/auth/refresh" }
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Origin", "value": "{{frontend_origin}}" }], "body": { "mode": "raw", "raw": "" }, "url": "{{base_url}}/auth/refresh" }
         }
       ]
     },

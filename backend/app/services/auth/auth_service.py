@@ -153,20 +153,24 @@ class AuthService:
             raise ValueError("token version mismatch")
         return user, session
 
-    def refresh(self, *, refresh_token: str, session_id: str) -> AuthResponse:
+    def refresh(self, *, refresh_token: str) -> AuthResponse:
+        refresh_hash = hash_token(refresh_token)
+        session_id = self.session_service.lookup_session_id_by_refresh_hash(refresh_hash)
+        if session_id is None:
+            raise PermissionError("refresh token invalid")
         if not self.attempt_service.allow_refresh(session=session_id):
             raise ValueError("refresh attempts exceeded")
         session = self.repository.get_device_session(session_id)
         if session is None or session.status != SessionStatus.ACTIVE.value:
-            raise ValueError("session not active")
+            raise PermissionError("session not active")
         user = self.repository.get_user_by_id(session.user_id)
         if user is None:
-            raise ValueError("user not found")
-        if session.refresh_hash != hash_token(refresh_token):
+            raise PermissionError("user not found")
+        if session.refresh_hash != refresh_hash:
             self.session_service.revoke_session(session)
             self.audit_service.record(user_id=user.id, session_id=session.session_id, event_type=AuthEventType.SESSION_REVOKED, outcome=AuthOutcome.REVOKED)
             self._commit()
-            raise ValueError("refresh token replay detected")
+            raise PermissionError("refresh token replay detected")
 
         new_refresh_token, new_refresh_hash = self.token_service.issue_refresh_token()
         session.refresh_hash = new_refresh_hash

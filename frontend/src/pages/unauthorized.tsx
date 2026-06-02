@@ -15,7 +15,7 @@ export default function Page() {
           Unauthorized
         </Typography>
         <Typography variant="body1" sx={{ color: 'text.secondary', mb: 3 }}>
-          You do not have permission to view this page.
+          You do not have permission to access this resource.
         </Typography>
         <Button variant="contained" onClick={() => router.push('/')}>Go home</Button>
       </Box>

@@ -1,7 +1,7 @@
 import type { RouteObject } from 'react-router';
 
 import { lazy, Suspense } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Navigate, Outlet } from 'react-router-dom';
 import { varAlpha } from 'minimal-shared/utils';
 
 import Box from '@mui/material/Box';
@@ -9,6 +9,9 @@ import LinearProgress, { linearProgressClasses } from '@mui/material/LinearProgr
 
 import { AuthLayout } from 'src/layouts/auth';
 import { DashboardLayout } from 'src/layouts/dashboard';
+import { ProtectedRoute } from 'src/auth/ProtectedRoute';
+import { PublicRoute } from 'src/auth/PublicRoute';
+import { RoleHomeRedirect, RoleRoute } from 'src/auth/RoleRoute';
 
 // ----------------------------------------------------------------------
 
@@ -48,75 +51,133 @@ const renderFallback = () => (
 
 export const routesSection: RouteObject[] = [
   {
-    element: (
-      <DashboardLayout>
-        <Suspense fallback={renderFallback()}>
-          <Outlet />
-        </Suspense>
-      </DashboardLayout>
-    ),
+    element: <ProtectedRoute />,
     children: [
-      { index: true, element: <DashboardPage /> },
-      { path: 'user', element: <UserPage /> },
-      { path: 'products', element: <ProductsPage /> },
-      { path: 'blog', element: <BlogPage /> },
+      {
+        element: (
+          <DashboardLayout>
+            <Suspense fallback={renderFallback()}>
+              <Outlet />
+            </Suspense>
+          </DashboardLayout>
+        ),
+        children: [
+          { index: true, element: <RoleHomeRedirect /> },
+          { path: 'user', element: <UserPage /> },
+          { path: 'products', element: <ProductsPage /> },
+          { path: 'blog', element: <BlogPage /> },
+        ],
+      },
+      {
+        path: 'learner',
+        element: <RoleRoute allowedRoles={['LEARNER']} />,
+        children: [
+          {
+            element: (
+              <DashboardLayout>
+                <Suspense fallback={renderFallback()}>
+                  <Outlet />
+                </Suspense>
+              </DashboardLayout>
+            ),
+            children: [{ index: true, element: <DashboardPage /> }],
+          },
+        ],
+      },
+      {
+        path: 'instructor',
+        element: <RoleRoute allowedRoles={['INSTRUCTOR']} />,
+        children: [
+          {
+            element: (
+              <DashboardLayout>
+                <Suspense fallback={renderFallback()}>
+                  <Outlet />
+                </Suspense>
+              </DashboardLayout>
+            ),
+            children: [{ index: true, element: <DashboardPage /> }],
+          },
+        ],
+      },
+      {
+        path: 'admin',
+        element: <RoleRoute allowedRoles={['ADMIN']} />,
+        children: [
+          {
+            element: (
+              <DashboardLayout>
+                <Suspense fallback={renderFallback()}>
+                  <Outlet />
+                </Suspense>
+              </DashboardLayout>
+            ),
+            children: [{ index: true, element: <DashboardPage /> }],
+          },
+        ],
+      },
     ],
   },
   {
-    path: 'sign-in',
-    element: (
-      <AuthLayout>
-        <SignInPage />
-      </AuthLayout>
-    ),
-  },
-  {
-    path: 'sign-up',
-    element: (
-      <AuthLayout>
-        <SignUpPage />
-      </AuthLayout>
-    ),
-  },
-  {
-    path: 'verify-email-pending',
-    element: (
-      <AuthLayout>
-        <VerifyEmailPendingPage />
-      </AuthLayout>
-    ),
-  },
-  {
-    path: 'forgot-password',
-    element: (
-      <AuthLayout>
-        <ForgotPasswordPage />
-      </AuthLayout>
-    ),
-  },
-  {
-    path: 'reset-password',
-    element: (
-      <AuthLayout>
-        <ResetPasswordPage />
-      </AuthLayout>
-    ),
-  },
-  {
-    path: 'pending-approval',
-    element: (
-      <AuthLayout>
-        <PendingApprovalPage />
-      </AuthLayout>
-    ),
-  },
-  {
-    path: 'account-suspended',
-    element: (
-      <AuthLayout>
-        <AccountSuspendedPage />
-      </AuthLayout>
-    ),
+    element: <PublicRoute />,
+    children: [
+      {
+        path: 'sign-in',
+        element: (
+          <AuthLayout>
+            <SignInPage />
+          </AuthLayout>
+        ),
+      },
+      {
+        path: 'sign-up',
+        element: (
+          <AuthLayout>
+            <SignUpPage />
+          </AuthLayout>
+        ),
+      },
+      {
+        path: 'verify-email-pending',
+        element: (
+          <AuthLayout>
+            <VerifyEmailPendingPage />
+          </AuthLayout>
+        ),
+      },
+      {
+        path: 'forgot-password',
+        element: (
+          <AuthLayout>
+            <ForgotPasswordPage />
+          </AuthLayout>
+        ),
+      },
+      {
+        path: 'reset-password',
+        element: (
+          <AuthLayout>
+            <ResetPasswordPage />
+          </AuthLayout>
+        ),
+      },
+      {
+        path: 'pending-approval',
+        element: (
+          <AuthLayout>
+            <PendingApprovalPage />
+          </AuthLayout>
+        ),
+      },
+      {
+        path: 'account-suspended',
+        element: (
+          <AuthLayout>
+            <AccountSuspendedPage />
+          </AuthLayout>
+        ),
+      },
+    ],
   },
   {
     path: 'unauthorized',

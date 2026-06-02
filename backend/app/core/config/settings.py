@@ -48,6 +48,7 @@ class AppSettings(BaseSettings):
     auth_cookie_name: str = Field(default="refresh_token")
     auth_cookie_secure: bool = Field(default=False)
     auth_cookie_samesite: str = Field(default="lax")
+    frontend_origin: str = Field(default="http://localhost:3040")
 
     @property
     def env_file_path(self) -> Path:
